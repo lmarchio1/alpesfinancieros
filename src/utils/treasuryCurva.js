@@ -19,6 +19,29 @@ export const PLAZOS = [
   { clave: 'a30', campo: 'BC_30YEAR', etiqueta: '30 años', anios: 30, corta: '30A' },
 ]
 
+// Direcciones de los archivos. El 2/12/2026 el Tesoro dio de baja el servicio de XML por
+// consulta (pages/xml?data=...&field_tdr_date_value_month=...): devuelve 404 hasta en
+// los ejemplos de su propia documentación. Los datos pasaron a archivos fijos: uno con el
+// mes en curso y uno por año, con el mismo formato XML de siempre (parsearCurva los lee
+// sin cambios). El anual se actualiza todos los días, así que trae también el último dato.
+// Los archivos nuevos no permiten leerlos desde el navegador (sin CORS): solo los baja la
+// tarea programada.
+const URL_ARCHIVOS = 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates'
+
+export const urlDelMesEnCurso = () => `${URL_ARCHIVOS}/current-month/par-yield-curve/xml/current-month.xml`
+export const urlRealDelMesEnCurso = () => `${URL_ARCHIVOS}/current-month/par-real-yield-curve/xml/current-month.xml`
+
+// Año completo (~350 KB). Lo usa la tarea para la curva y para la historia del breakeven.
+export function urlDelAnio(anio) {
+  return `${URL_ARCHIVOS}/daily-treasury-rate-archives/par-yield-curve-rates-${anio}.xml`
+}
+
+export function urlRealDelAnio(anio) {
+  return `${URL_ARCHIVOS}/daily-treasury-rate-archives/par-real-yield-curve-rates-${anio}.xml`
+}
+
+// Servicio anterior, por mes (hoy da 404). Se sigue probando como último recurso, por si
+// el Tesoro lo vuelve a habilitar.
 const URL_BASE =
   'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve'
 
@@ -76,15 +99,12 @@ export function unirCurvaReal(dias, reales) {
   return dias.map((d) => (porFecha.has(d.fecha) ? { ...d, real10: porFecha.get(d.fecha) } : d))
 }
 
-// Año completo, para la historia del breakeven. Pesa entre 200 y 350 KB y el Tesoro
-// tarda unos 20 segundos en servirlo: solo lo baja la tarea programada, nunca el
-// navegador del visitante.
-export function urlDelAnio(anio) {
-  return `${URL_BASE}&field_tdr_date_value=${anio}`
-}
-
-export function urlRealDelAnio(anio) {
-  return `${URL_REAL}&field_tdr_date_value=${anio}`
+// Junta días de varias fuentes en una sola lista ordenada: si una fecha aparece en más de
+// una, gana la que viene después en la lista de fuentes (la más nueva).
+export function unirPorFecha(...fuentes) {
+  const porFecha = new Map()
+  for (const dias of fuentes) for (const d of dias ?? []) porFecha.set(d.fecha, { ...porFecha.get(d.fecha), ...d })
+  return [...porFecha.values()].sort((a, b) => a.fecha.localeCompare(b.fecha))
 }
 
 // Serie diaria del breakeven a 10 años (nominal menos real), de la más vieja a la más nueva.

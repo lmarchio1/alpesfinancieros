@@ -52,9 +52,20 @@ async function bajarDelTesoro() {
   return dias
 }
 
+// Desde el 2/12/2026 el pedido directo al Tesoro ya no funciona (el servicio por mes da
+// 404 y los archivos nuevos no se pueden leer desde el navegador). Si la fila está más
+// vieja que una semana y el Tesoro no responde, se muestra igual lo último guardado (la
+// tarjeta dice de qué fecha es) en vez de dejar la pestaña sin curva.
+async function ultimaGuardada() {
+  const vieja = await fetchPreciosCache(FUENTE, Infinity)
+  return Array.isArray(vieja?.dias) && vieja.dias.length > 0 ? vieja.dias : null
+}
+
 export async function fetchCurvaTreasury() {
   const cache = await fetchPreciosCache(FUENTE, MAX_ANTIGUEDAD_MS)
-  let dias = Array.isArray(cache?.dias) && cache.dias.length > 0 ? cache.dias : await bajarDelTesoro()
+  let dias = Array.isArray(cache?.dias) && cache.dias.length > 0 ? cache.dias : null
+  if (!dias) dias = await bajarDelTesoro().catch(() => null)
+  if (!dias || dias.length === 0) dias = await ultimaGuardada()
   if (!dias || dias.length === 0) throw new Error('No se pudo obtener la curva del Tesoro')
   // La cache guardada antes de sumar el breakeven no trae la curva real: se completa acá
   // hasta que la tarea programada la vuelva a guardar con ese dato.

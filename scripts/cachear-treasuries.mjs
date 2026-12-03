@@ -4,18 +4,24 @@
 //
 // El visitante nunca le pega a home.treasury.gov: lee la fila cacheada, que responde en
 // ~0,4s contra los ~1,1s del Tesoro, y si el Tesoro se cae el sitio sigue mostrando el
-// último dato bueno con su fecha. El front igual conserva el pedido directo como
-// alternativa por si la cache falta (ver src/services/treasuryApi.js).
+// último dato bueno con su fecha.
+//
+// Fuentes (ver src/utils/treasuryCurva.js): el archivo anual y el del mes en curso, que
+// reemplazaron al servicio por mes el 2/12/2026; ese servicio viejo se prueba al final,
+// por si vuelve. Se usa todo lo que responda, unido por fecha.
 import { createClient } from '@supabase/supabase-js'
 import {
   parsearCurva,
   parsearCurvaReal,
   serieBreakeven,
   unirCurvaReal,
+  unirPorFecha,
   urlDelAnio,
   urlDelMes,
+  urlDelMesEnCurso,
   urlRealDelAnio,
   urlRealDelMes,
+  urlRealDelMesEnCurso,
 } from '../src/utils/treasuryCurva.js'
 
 const SUPABASE_URL = process.env.SUPABASE_URL
@@ -36,21 +42,37 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
 }
 
 async function texto(url) {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`El Tesoro respondió ${res.status}`)
+  const res = await fetch(url, { signal: AbortSignal.timeout(90 * 1000) })
+  if (!res.ok) throw new Error(`El Tesoro respondió ${res.status} (${url})`)
   return res.text()
 }
 
-// La curva real es un agregado: si ese archivo falla, se guarda la nominal igual y solo
-// falta el breakeven ese día.
-async function bajarMes(fecha) {
-  const anio = fecha.getUTCFullYear()
-  const mes = fecha.getUTCMonth() + 1
-  const [nominal, real] = await Promise.allSettled([texto(urlDelMes(anio, mes)), texto(urlRealDelMes(anio, mes))])
+// Curva nominal con su real a 10 años, de un par de archivos. La real es un agregado: si
+// ese archivo falla, se usa la nominal igual y solo falta el breakeven.
+async function bajarPar(urlNominal, urlReal, nombre) {
+  const [nominal, real] = await Promise.allSettled([texto(urlNominal), texto(urlReal)])
   if (nominal.status === 'rejected') throw nominal.reason
-  if (real.status === 'rejected') console.warn(`Sin curva real para ${anio}-${mes}: ${real.reason.message}`)
+  if (real.status === 'rejected') console.warn(`Sin curva real (${nombre}): ${real.reason.message}`)
   const dias = parsearCurva(nominal.value)
   return real.status === 'fulfilled' ? unirCurvaReal(dias, parsearCurvaReal(real.value)) : dias
+}
+
+// Prueba una fuente y devuelve sus días, o una lista vacía si no respondió.
+async function probar(nombre, bajar) {
+  try {
+    const dias = await bajar()
+    console.log(`  ${nombre}: ${dias.length ? `${dias.length} días, hasta el ${dias.at(-1).fecha}` : 'sin días'}`)
+    return dias
+  } catch (err) {
+    console.log(`  ${nombre}: no respondió (${err.message})`)
+    return []
+  }
+}
+
+function bajarMes(fecha) {
+  const anio = fecha.getUTCFullYear()
+  const mes = fecha.getUTCMonth() + 1
+  return bajarPar(urlDelMes(anio, mes), urlRealDelMes(anio, mes), `${anio}-${mes}`)
 }
 
 function mesAnterior(fecha) {
@@ -62,21 +84,41 @@ function mesAnterior(fecha) {
 
 async function main() {
   const hoy = new Date()
-  // A principio de mes el archivo del mes corriente tiene pocos días, así que se suma el
-  // mes anterior hasta juntar la ventana que necesita el sitio.
-  let dias = await bajarMes(hoy)
-  let mes = hoy
-  while (dias.length < DIAS_A_GUARDAR) {
-    mes = mesAnterior(mes)
-    const previos = await bajarMes(mes)
-    if (previos.length === 0) break
-    dias = [...previos, ...dias]
+  const anio = hoy.getUTCFullYear()
+  // Archivo anual y mes en curso. En enero el año nuevo tiene pocos días, así que se suma
+  // el anterior para juntar la ventana que necesita el sitio.
+  const delAnio = await probar(`archivo ${anio}`, () => bajarPar(urlDelAnio(anio), urlRealDelAnio(anio), String(anio)))
+  const anterior =
+    delAnio.length < DIAS_A_GUARDAR
+      ? await probar(`archivo ${anio - 1}`, () => bajarPar(urlDelAnio(anio - 1), urlRealDelAnio(anio - 1), String(anio - 1)))
+      : []
+  const delMes = await probar('mes en curso', () => bajarPar(urlDelMesEnCurso(), urlRealDelMesEnCurso(), 'mes en curso'))
+  let dias = unirPorFecha(anterior, delAnio, delMes)
+
+  // Último recurso: el servicio viejo por mes, por si el Tesoro lo vuelve a habilitar.
+  if (dias.length === 0) {
+    let mes = hoy
+    let viejos = await probar('servicio anterior, mes en curso', () => bajarMes(mes))
+    while (viejos.length > 0 && viejos.length < DIAS_A_GUARDAR) {
+      mes = mesAnterior(mes)
+      const previos = await probar('servicio anterior, mes previo', () => bajarMes(mes))
+      if (previos.length === 0) break
+      viejos = unirPorFecha(previos, viejos)
+    }
+    dias = viejos
   }
   dias = dias.slice(-DIAS_A_GUARDAR)
 
   if (dias.length === 0) {
     console.error('El Tesoro no devolvió ningún día: no se pisa lo que ya está cacheado.')
     process.exit(1)
+  }
+
+  if (process.env.DRY_RUN === '1') {
+    const u = dias.at(-1)
+    console.log(`[prueba, no se guardó nada] ${dias.length} días. Último: ${u.fecha} — 2A ${u.a2}% · 10A ${u.a10}% · real 10A ${u.real10 ?? '—'}%`)
+    await cachearHistoria(null, hoy)
+    return
   }
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
@@ -111,6 +153,10 @@ async function cachearHistoria(supabase, hoy) {
   }
   const puntos = serieBreakeven(dias)
   if (puntos.length < 20) throw new Error(`la historia vino casi vacía (${puntos.length} días)`)
+  if (!supabase) {
+    console.log(`[prueba] Historia del breakeven: ${puntos.length} días, del ${puntos[0].fecha} al ${puntos.at(-1).fecha}.`)
+    return
+  }
 
   const { error } = await supabase
     .from('precios_cache')
