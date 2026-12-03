@@ -1,5 +1,6 @@
-import alpesIcon from '../../assets/alpes-icon.png'
-import alpesIconDark from '../../assets/alpes-icon-dark.png'
+// WebP sin pérdida: mismos píxeles exactos que los PNG originales, un 25-28% menos de peso.
+import alpesIcon from '../../assets/alpes-icon.webp'
+import alpesIconDark from '../../assets/alpes-icon-dark.webp'
 
 export default function Logo({
   variant = 'dark',

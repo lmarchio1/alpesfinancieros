@@ -13,6 +13,11 @@
          le adelanta al navegador la resolución DNS y el handshake TLS con Google,
          para que el iframe arranque más rápido en el momento en que se pide-. -->
     <link rel="preconnect" href="https://www.google.com" />
+    <!-- Tipografía Inter. Va acá y no como @import dentro del CSS: así el navegador la
+         pide apenas lee el HTML, sin esperar a bajar y procesar el CSS del sitio. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"

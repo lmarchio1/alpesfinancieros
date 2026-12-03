@@ -1,13 +1,22 @@
 import heroMountains from '../assets/hero-mountains.webp'
+// En el celular la foto se recorta por los costados (object-cover sobre una caja angosta):
+// a 480 px de ancho se ve el 52% central, y a 375 px el 37%. Esta versión es ese centro
+// (60% del ancho, con margen), con la misma resolución que el original en la parte que se
+// ve: pesa 473 KB contra 587 KB y es lo primero que baja la página. Se guardó con calidad
+// 94 (PSNR 46,5 dB contra el original: diferencia invisible).
+import heroMountainsMovil from '../assets/hero-mountains-movil.webp'
 
 export default function Hero() {
   return (
     <section id="inicio" className="relative overflow-hidden bg-[#050b1a]">
-      <img
-        src={heroMountains}
-        alt="Cordillera nevada"
-        className="absolute inset-0 h-full w-full animate-hero-abrir object-cover motion-reduce:animate-none"
-      />
+      <picture>
+        <source media="(max-width: 480px)" srcSet={heroMountainsMovil} />
+        <img
+          src={heroMountains}
+          alt="Cordillera nevada"
+          className="absolute inset-0 h-full w-full animate-hero-abrir object-cover motion-reduce:animate-none"
+        />
+      </picture>
       <div
         className="absolute inset-0"
         style={{
