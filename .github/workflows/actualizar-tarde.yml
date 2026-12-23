@@ -1,0 +1,52 @@
+name: Actualización de la tarde
+
+# Guarda a las 20:30 ART los datos que ya salieron durante el día, para que se vean esa
+# misma noche y no recién después del cierre diario (00:15). Medido en diciembre de 2026:
+#   - Tipo de cambio real (BCRA): sale ~17:15.
+#   - Curva del Tesoro de EE.UU.: sale ~18:00. Su propia tarea está programada a las 20:30,
+#     pero el horario nativo de GitHub la corre entre 3 y 11 horas más tarde.
+#   - Índice dólar y tasa de la Fed (historias): el dato del día anterior sale a la mañana,
+#     después del cierre de las 00:15, así que iban siempre un día más atrás.
+#   - Riesgo país (historia): suma el último día que haya publicado la fuente.
+#
+# No tiene horario propio porque el de GitHub no es puntual: la lanza la tarea de precios,
+# que corre cada 5 minutos disparada desde afuera (ver scripts/lanzar-actualizacion-tarde.mjs).
+#
+# NO agregar acá scripts/capturar-cierre-diario.mjs: guarda con fecha de ayer, y corrido a
+# esta hora pisaría el cierre de ayer con los precios de hoy.
+#
+# Ningún paso avisa si falla: el cierre diario los repite a las 00:15 y ahí está el control
+# de frescura (scripts/verificar-frescura.mjs), que es el que manda el mail.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: actualizar-tarde
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install @supabase/supabase-js
+      - run: node scripts/cachear-itcrm.mjs
+        continue-on-error: true
+      - run: node scripts/cachear-treasuries.mjs
+        continue-on-error: true
+      - run: node scripts/cachear-riesgo-pais.mjs
+        continue-on-error: true
+      - run: node scripts/cachear-dxy.mjs
+        continue-on-error: true
+      - run: node scripts/cachear-fed.mjs
+        continue-on-error: true
