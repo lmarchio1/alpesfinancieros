@@ -37,5 +37,6 @@ confirmacion-bono.md
 *.njsproj
 *.sln
 *.sw?
-# Datos de prueba del ITCRM para verlo en localhost (los genera scripts/cachear-itcrm.mjs)
+# Datos de prueba para localhost (los generan scripts/cachear-itcrm.mjs y cachear-rem.mjs)
 public/itcrm-dev.json
+public/rem-dev.json

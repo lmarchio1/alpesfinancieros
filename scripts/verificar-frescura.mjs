@@ -44,6 +44,14 @@ const CONTROLES = [
   },
   // El BCRA publica las reservas con dos o tres días de demora.
   { fuente: 'bcra_variables', nombre: 'Variables del BCRA (reservas)', fecha: (d) => d?.reservas?.fecha, maxDias: 10 },
+  // Mensual: el informe de un mes sale en los primeros días hábiles del siguiente. Contado
+  // desde el día 1 del mes del informe, avisa si pasada la segunda semana no salió el nuevo.
+  {
+    fuente: 'rem',
+    nombre: 'Expectativas de mercado (REM, BCRA)',
+    fecha: (d) => (/^\d{4}-\d{2}$/.test(d?.informe) ? `${d.informe}-01` : null),
+    maxDias: 74,
+  },
   // Tarea de cada 5 minutos: acá sí importa cuándo se guardó por última vez.
   { fuente: 'data912_arg_bonds', nombre: 'Precios de bonos (cada 5 minutos)', maxHoras: 3 },
 ]

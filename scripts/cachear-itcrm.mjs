@@ -6,7 +6,7 @@
 //
 // El BCRA no lo publica en su API: solo como un Excel de ~3,7 MB, que además el navegador
 // no puede leer (no tiene permiso CORS). Un .xlsx es un zip con XML adentro, así que se
-// lee con zlib, que ya viene con Node, sin sumar ninguna librería.
+// lee con zlib, que ya viene con Node, sin sumar ninguna librería (ver excel.mjs).
 //
 // El BCRA lo actualiza cada día hábil a la tarde y avisa que los últimos datos son
 // provisorios (usan inflación estimada y los corrige cuando sale la oficial: el valor del
@@ -25,7 +25,7 @@
 // Prueba local sin tocar Supabase: DRY_RUN=1 node scripts/cachear-itcrm.mjs
 // (con SALIDA=public/itcrm-dev.json escribe el resultado para verlo en localhost, y con
 // ARCHIVO=ruta.xlsx lee un Excel local en vez de bajarlo: sirve para probar archivos rotos).
-import { inflateRawSync } from 'node:zlib'
+import { abrirZip, celdasDeFila, fechaDeExcel, leerTextos } from './excel.mjs'
 
 const SITIO_BCRA = 'https://www.bcra.gob.ar'
 // Direcciones conocidas del archivo, de la más nueva a la más vieja.
@@ -56,73 +56,8 @@ if (!DRY_RUN && (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY)) {
   process.exit(1)
 }
 
-// Lector mínimo de zip: el índice está al final del archivo (directorio central) y dice
-// dónde empieza cada parte. Solo hace falta leer dos partes del Excel.
-function abrirZip(buf) {
-  try {
-    return abrirZipSinControl(buf)
-  } catch (err) {
-    if (err instanceof RangeError) throw new Error('El archivo del BCRA vino incompleto o dañado')
-    throw err
-  }
-}
-
-function abrirZipSinControl(buf) {
-  let fin = -1
-  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
-    if (buf.readUInt32LE(i) === 0x06054b50) {
-      fin = i
-      break
-    }
-  }
-  if (fin < 0) throw new Error('El archivo del BCRA no es un Excel válido')
-  const partes = new Map()
-  let p = buf.readUInt32LE(fin + 16)
-  for (let n = buf.readUInt16LE(fin + 10); n > 0; n--) {
-    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('El índice del Excel del BCRA está dañado')
-    const largoNombre = buf.readUInt16LE(p + 28)
-    partes.set(buf.toString('utf8', p + 46, p + 46 + largoNombre), {
-      metodo: buf.readUInt16LE(p + 10),
-      comprimido: buf.readUInt32LE(p + 20),
-      local: buf.readUInt32LE(p + 42),
-    })
-    p += 46 + largoNombre + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32)
-  }
-  return (nombre) => {
-    const parte = partes.get(nombre)
-    if (!parte) return null
-    try {
-      const inicio = parte.local + 30 + buf.readUInt16LE(parte.local + 26) + buf.readUInt16LE(parte.local + 28)
-      const datos = buf.subarray(inicio, inicio + parte.comprimido)
-      return (parte.metodo === 0 ? datos : inflateRawSync(datos)).toString('utf8')
-    } catch {
-      throw new Error(`El Excel del BCRA vino dañado (no se pudo leer ${nombre})`)
-    }
-  }
-}
-
-// Fecha de Excel (días desde el 30/12/1899) a AAAA-MM-DD.
-const fechaDeExcel = (serie) => new Date(Date.UTC(1899, 11, 30) + Math.round(serie) * 86400000).toISOString().slice(0, 10)
 const esFinDeSemana = (iso) => [0, 6].includes(new Date(`${iso}T00:00:00Z`).getUTCDay())
 const restarDias = (iso, dias) => new Date(Date.parse(`${iso}T00:00:00Z`) - dias * 86400000).toISOString().slice(0, 10)
-
-// Textos compartidos del Excel (los títulos de las columnas viven acá, no en la hoja).
-function leerTextos(xml) {
-  if (!xml) return []
-  return [...xml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(([, si]) =>
-    [...si.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(([, t]) => t).join('').trim(),
-  )
-}
-
-function celdasDeFila(fila, textos) {
-  const celdas = {}
-  for (const [, columna, atributos, contenido] of fila.matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-    const crudo = /<v>([^<]*)<\/v>/.exec(contenido ?? '')?.[1]
-    if (crudo === undefined) continue
-    celdas[columna] = /t="s"/.test(atributos) ? (textos[Number(crudo)] ?? '') : /t="(str|inlineStr)"/.test(atributos) ? crudo : Number(crudo)
-  }
-  return celdas
-}
 
 // Primera hoja ("ITCRM y bilaterales"). Las columnas se buscan por su título y no por
 // posición: si el BCRA agrega, saca o reordena columnas (hoy A = "Período", B = "ITCRM",

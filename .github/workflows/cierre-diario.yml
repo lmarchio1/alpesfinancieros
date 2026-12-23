@@ -64,6 +64,14 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # Expectativas de mercado del BCRA (REM): inflación y dólar esperados. Es mensual y sin
+      # día fijo, así que se revisa cada noche. Mismo criterio: si falla, no frena nada.
+      - run: node scripts/cachear-rem.mjs
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       # Control final: si algún dato lleva más tiempo del normal sin actualizarse, este paso
       # falla, la corrida queda en rojo y llega el mail. Los pasos de arriba no avisan solos
       # (están hechos para no frenar el cierre), y una fuente puede dejar de actualizarse sin

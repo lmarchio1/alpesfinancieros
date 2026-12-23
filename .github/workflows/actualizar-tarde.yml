@@ -8,6 +8,7 @@ name: Actualización de la tarde
 #   - Índice dólar y tasa de la Fed (historias): el dato del día anterior sale a la mañana,
 #     después del cierre de las 00:15, así que iban siempre un día más atrás.
 #   - Riesgo país (historia): suma el último día que haya publicado la fuente.
+#   - Expectativas de mercado (REM): una vez por mes, el informe sale a la mañana.
 #
 # No tiene horario propio porque el de GitHub no es puntual: la lanza la tarea de precios,
 # que corre cada 5 minutos disparada desde afuera (ver scripts/lanzar-actualizacion-tarde.mjs).
@@ -49,4 +50,6 @@ jobs:
       - run: node scripts/cachear-dxy.mjs
         continue-on-error: true
       - run: node scripts/cachear-fed.mjs
+        continue-on-error: true
+      - run: node scripts/cachear-rem.mjs
         continue-on-error: true
