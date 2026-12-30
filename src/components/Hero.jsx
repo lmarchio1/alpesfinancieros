@@ -36,9 +36,10 @@ export default function Hero() {
             className="mt-6 animate-fade-up text-lg leading-relaxed text-slate-200 motion-reduce:animate-none"
             style={{ animationDelay: '150ms' }}
           >
-            Multi-Family Office independiente orientado a preservar y optimizar el patrimonio
-            familiar y corporativo a través de una planificación fiscal eficiente, una
-            administración integral de tesorería y una amplia perspectiva global y local.
+            Alpes Estados Financieros es un Multi-Family Office independiente orientado a
+            preservar y optimizar el patrimonio familiar y corporativo a través de una
+            planificación fiscal eficiente, una administración integral de tesorería y una amplia
+            perspectiva global y local.
           </p>
           <div
             className="mt-8 flex animate-fade-up flex-wrap gap-4 motion-reduce:animate-none"

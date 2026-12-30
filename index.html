@@ -49,21 +49,30 @@
 
     <title>Alpes Estados Financieros — Gestión Financiera y Multi-Family Office</title>
 
+    <!-- Nombre del sitio para Google. El sitio y la empresa van en un mismo bloque, unidos
+         por @id, para que los tome como una sola entidad. Sin "alternateName" a propósito: el
+         único nombre que se quiere mostrar es el completo. -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "Alpes Estados Financieros",
-        "url": "https://alpesestadosfinancieros.com.ar/"
-      }
-    </script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        "name": "Alpes Estados Financieros",
-        "url": "https://alpesestadosfinancieros.com.ar/",
-        "logo": "https://alpesestadosfinancieros.com.ar/favicon.png"
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://alpesestadosfinancieros.com.ar/#website",
+            "name": "Alpes Estados Financieros",
+            "url": "https://alpesestadosfinancieros.com.ar/",
+            "inLanguage": "es-AR",
+            "publisher": { "@id": "https://alpesestadosfinancieros.com.ar/#organization" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://alpesestadosfinancieros.com.ar/#organization",
+            "name": "Alpes Estados Financieros",
+            "url": "https://alpesestadosfinancieros.com.ar/",
+            "logo": "https://alpesestadosfinancieros.com.ar/favicon.png",
+            "sameAs": ["https://www.linkedin.com/company/alpes-estados-financieros/"]
+          }
+        ]
       }
     </script>
   </head>

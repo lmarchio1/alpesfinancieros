@@ -18,7 +18,7 @@ export default function Logo({
 
   return (
     <div className={`flex items-center ${gap}`}>
-      <img src={icon} alt="" className={iconClassName} />
+      <img src={icon} alt="Alpes Estados Financieros" className={iconClassName} />
       <div className="leading-none">
         <p className={`font-extrabold tracking-wide ${nameClassName} ${alpesColor}`}>ALPES</p>
         <p className={`mt-1 font-semibold tracking-[0.16em] ${taglineColor} ${taglineClassName}`}>
